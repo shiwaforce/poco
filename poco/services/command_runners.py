@@ -1,5 +1,6 @@
 import os
 import platform
+import re
 from subprocess import check_call, check_output, CalledProcessError, Popen
 from .console_logger import ColorPrint
 from .file_utils import FileUtils
@@ -14,6 +15,20 @@ def run_before_docker_script_commands(commands, working_directory):
         if not (cmd_str and str(cmd_str).strip()):
             continue
         AbstractPlanRunner.run_script_with_check([str(cmd_str).strip()], working_directory, os.environ.copy())
+
+
+def normalize_compose_project_name(name):
+    """Return a Docker Compose-valid project name for ``name``.
+
+    Compose only accepts ``[a-z0-9][a-z0-9_-]*``, but poco project names
+    come from directory names, which may contain dots, uppercase letters
+    or other characters. Lowercase the name, replace runs of invalid
+    characters with a hyphen, and drop leading characters that are not
+    letters or digits.
+    """
+    normalized = re.sub(r"[^a-z0-9_-]+", "-", str(name).lower())
+    normalized = normalized.lstrip("-_")
+    return normalized or "poco"
 
 
 class AbstractPlanRunner(object):
@@ -225,7 +240,7 @@ class DockerPlanRunner(AbstractPlanRunner):
         cmd = list()
         cmd.append("docker compose")
         cmd.append("--project-name")
-        cmd.append(StateHolder.name)
+        cmd.append(normalize_compose_project_name(StateHolder.name))
         for compose_file in docker_files:
             cmd.append("-f")
             cmd.append(str(compose_file))
@@ -271,7 +286,7 @@ class DockerPlanRunner(AbstractPlanRunner):
         cmd.append("docker")
         cmd.append("compose")
         cmd.append("--project-name")
-        cmd.append(StateHolder.name)
+        cmd.append(normalize_compose_project_name(StateHolder.name))
         for compose_file in docker_files:
             cmd.append("-f")
             cmd.append(str(compose_file))
